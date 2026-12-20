@@ -53,20 +53,20 @@ static void fail (size_t i)
   pack[2] = p->dt.status ;
   dnsio_remove(i) ;
   if (!textmessage_put(textmessage_sender_x, pack, 3))
-    strerr_diefu1sys(111, "textmessage_put") ;
+    strerr_diefusys(111, "textmessage_put") ;
 }
 
 static void answer (char c)
 {
   if (!textmessage_put(textmessage_sender_1, &c, 1))
-    strerr_diefu1sys(111, "textmessage_put") ;
+    strerr_diefusys(111, "textmessage_put") ;
 }
 
 static int parse_protocol (struct iovec const *v, void *context)
 {
   char const *s = v->iov_base ;
   uint16_t id ;
-  if (v->iov_len < 3) strerr_dief1x(100, "invalid client request") ;
+  if (v->iov_len < 3) strerr_dief(100, "invalid client request") ;
   uint16_unpack_big(s, &id) ;
   switch (s[2])  /* protocol parsing */
   {
@@ -76,8 +76,8 @@ static int parse_protocol (struct iovec const *v, void *context)
       size_t n = genalloc_len(dnsio, &g) ;
       tain limit ;
       uint16_t qtype ;
-      if (v->iov_len < 21)
-        strerr_dief1x(100, "invalid client request") ;
+      if (v->iov_len < 18)
+        strerr_dief(100, "invalid client request") ;
       if (!genalloc_readyplus(dnsio, &g, 1))
       {
         answer(ENOMEM) ;
@@ -114,7 +114,7 @@ static int parse_protocol (struct iovec const *v, void *context)
       answer(0) ;
       break ;
     }
-    default : strerr_dief1x(100, "invalid client request") ;
+    default : strerr_dief(100, "invalid client request") ;
   }
   (void)context ;
   return 1 ;
@@ -125,19 +125,19 @@ int main (void)
   PROG = "skadnsd" ;
 
   if (ndelay_on(0) == -1 || ndelay_on(1) == -1)
-    strerr_diefu1sys(111, "set fds nonblocking") ;
+    strerr_diefusys(111, "set fds nonblocking") ;
   if (!sig_altignore(SIGPIPE))
-    strerr_diefu1sys(111, "ignore SIGPIPE") ;
+    strerr_diefusys(111, "ignore SIGPIPE") ;
   tain_now_set_stopwatch_g() ;
 
   if (!s6dns_rci_init(&s6dns_rci_here, "/etc/resolv.conf"))
-    strerr_diefu1sys(111, "initialize structures from /etc/resolv.conf") ;
+    strerr_diefusys(111, "initialize structures from /etc/resolv.conf") ;
 
   {
     tain deadline ;
     tain_addsec_g(&deadline, 2) ;
     if (!textclient_server_01x_init_g(SKADNS_BANNER1, SKADNS_BANNER1_LEN, SKADNS_BANNER2, SKADNS_BANNER2_LEN, &deadline))
-      strerr_diefu1sys(111, "sync with client") ;
+      strerr_diefusys(111, "sync with client") ;
   }
                   
   for (;;)                
@@ -163,7 +163,7 @@ int main (void)
       a[i].xindex = j ;
     }
     r = iopause_g(x, 3 + n, &deadline) ;
-    if (r < 0) strerr_diefu1sys(111, "iopause") ;
+    if (r < 0) strerr_diefusys(111, "iopause") ;
     if (!r) 
     {
       for (size_t i = 0 ; i < genalloc_len(dnsio, &g) ; i++)
@@ -173,10 +173,10 @@ int main (void)
 
     if (x[1].revents & IOPAUSE_WRITE)
       if (!textmessage_sender_flush(textmessage_sender_1) && !error_isagain(errno))
-        strerr_diefu1sys(111, "flush stdout") ;
+        strerr_diefusys(111, "flush stdout") ;
     if (x[2].revents & IOPAUSE_WRITE)
       if (!textmessage_sender_flush(textmessage_sender_x) && !error_isagain(errno))
-        strerr_diefu1sys(111, "flush asyncout") ;
+        strerr_diefusys(111, "flush asyncout") ;
                         
     for (size_t i = 0 ; i < genalloc_len(dnsio, &g) ; i++) if (x[a[i].xindex].revents)
     {
@@ -189,7 +189,7 @@ int main (void)
         uint16_pack_big(pack, a[i].id) ;
         pack[2] = 0 ;
         if (!textmessage_putv(textmessage_sender_x, v, 2))
-          strerr_diefu1sys(111, "textmessage_put") ;
+          strerr_diefusys(111, "textmessage_put") ;
         dnsio_remove(i--) ;
       }
     }
@@ -199,7 +199,7 @@ int main (void)
       if (textmessage_handle(textmessage_receiver_0, &parse_protocol, 0) < 0)
       {
         if (errno == EPIPE) break ; /* normal exit */
-        strerr_diefu1sys(111, "handle messages from client") ;
+        else strerr_diefusys(111, "handle messages from client") ;
       }
     }
   }
